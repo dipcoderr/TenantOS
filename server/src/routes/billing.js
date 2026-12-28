@@ -4,6 +4,8 @@ import { requirePermission, requireFeature } from '../middleware/rbacGuard.js';
 import { getMasterDb } from '../db/masterConnection.js';
 import { getTenantModel } from '../models/master/Tenant.js';
 import { env } from '../config/env.js';
+import { createPlanCheckoutSession, isStripeConfigured } from '../services/stripeService.js';
+import { runUsageSyncOnce } from '../jobs/usageSyncCron.js';
 
 const router = Router();
 
@@ -17,7 +19,7 @@ const PLAN_CONFIG = {
 
 /**
  * GET /api/billing
- * Metered billing overview (Stripe-ready scaffold for Week 4).
+ * Metered billing overview including unsynced API usage delta, Stripe sync history, and cron schedule.
  */
 router.get(
   '/',
@@ -25,29 +27,37 @@ router.get(
   requirePermission('billing', 'read'),
   async (req, res, next) => {
     try {
-      const [activeUsers, projectCount] = await Promise.all([
+      const Tenant = getTenantModel(getMasterDb());
+      const [freshTenant, activeUsers, projectCount] = await Promise.all([
+        Tenant.findById(req.tenant._id).lean(),
         req.tenantModels.User.countDocuments({ status: 'active' }),
         req.tenantModels.Project.countDocuments(),
       ]);
 
-      const billing = req.tenant.billing || {};
+      const billing = freshTenant?.billing || {};
       const plan = PLAN_CONFIG[billing.plan] || PLAN_CONFIG.growth;
 
       res.json({
-        stripeConfigured: Boolean(env.stripeSecretKey),
+        stripeConfigured: isStripeConfigured(),
+        cronSchedule: env.usageSyncCron,
         billing: {
           plan: billing.plan || 'growth',
           planLabel: plan.label,
           monthlyPriceUsd: plan.monthlyPriceUsd,
           status: billing.status || 'active',
-          stripeCustomerId: billing.stripeCustomerId || 'not_connected',
+          stripeCustomerId: billing.stripeCustomerId || `cus_sandbox_${req.tenant.subdomain}`,
+          stripeMeterEventName: billing.stripeMeterEventName || env.stripeMeterEventName,
+          lastUsageSyncAt: billing.lastUsageSyncAt || null,
           usage: {
             seatsUsed: activeUsers,
             seatLimit: billing.monthlySeatLimit || plan.seatLimit,
             apiCallsUsed: billing.currentPeriodApiCalls || 0,
             apiQuota: billing.monthlyApiQuota || plan.apiQuota,
+            pendingUsageToSync: billing.pendingUsageToSync || 0,
+            lastSyncedApiCalls: billing.lastSyncedApiCalls || 0,
             projectsCount: projectCount,
           },
+          usageSyncHistory: [...(billing.usageSyncHistory || [])].reverse(),
         },
         plans: PLAN_CONFIG,
       });
@@ -58,9 +68,59 @@ router.get(
 );
 
 /**
+ * POST /api/billing/sync-usage
+ * Manually triggers the metered usage sync job for this tenant (guarded by billing:edit).
+ */
+router.post(
+  '/sync-usage',
+  requireFeature('meteredBilling'),
+  requirePermission('billing', 'edit'),
+  async (req, res, next) => {
+    try {
+      const summary = await runUsageSyncOnce({
+        tenantId: req.tenant._id,
+        triggeredBy: req.user.email,
+      });
+      res.json(summary);
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
+ * POST /api/billing/checkout
+ * Starts a Stripe Checkout Session for a plan change when live keys are configured.
+ */
+router.post(
+  '/checkout',
+  requireFeature('meteredBilling'),
+  requirePermission('billing', 'edit'),
+  async (req, res, next) => {
+    try {
+      const planKey = String(req.body?.plan || '').toLowerCase();
+      const plan = PLAN_CONFIG[planKey];
+      if (!plan) {
+        return res.status(400).json({ error: 'Invalid plan selected.', code: 'INVALID_PLAN' });
+      }
+
+      const session = await createPlanCheckoutSession({
+        tenant: req.tenant,
+        planKey,
+        planConfig: plan,
+        userEmail: req.user.email,
+      });
+
+      res.json({ checkout: session });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
+
+/**
  * PUT /api/billing/plan
  * Requires granular permission "billing:edit" ("Can Edit Billing").
- * Updates local plan tier and is ready to wire into Stripe Subscription APIs.
  */
 router.put(
   '/plan',
@@ -100,7 +160,7 @@ router.put(
 
       res.json({
         billing: updated.billing,
-        stripeMode: env.stripeSecretKey ? 'live-configured' : 'sandbox-ready',
+        stripeMode: isStripeConfigured() ? 'stripe-live' : 'sandbox-simulated',
       });
     } catch (err) {
       next(err);

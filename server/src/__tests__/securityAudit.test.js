@@ -5,6 +5,7 @@ import { createApp } from '../app.js';
 import { connectMasterDb, closeMasterDb } from '../db/masterConnection.js';
 import { tenantConnectionPool } from '../db/tenantConnectionPool.js';
 import { runSeed } from '../seed.js';
+import { runUsageSyncOnce } from '../jobs/usageSyncCron.js';
 
 const DEMO_PASSWORD = 'Password123!';
 
@@ -199,5 +200,45 @@ describe('TenantOS Multi-Tenant Isolation & RBAC Security Audit', () => {
       .set('Host', 'nova.tenantos.com')
       .set('Authorization', `Bearer ${novaAdminToken}`)
       .send({ customRoles: true });
+  });
+
+  it('Week 4: tracks metered API usage per tenant and syncs via cron job (RBAC guarded)', async () => {
+    // Viewer in Nova is blocked from manually triggering billing usage sync
+    const viewerSync = await request(app)
+      .post('/api/billing/sync-usage')
+      .set('Host', 'nova.tenantos.com')
+      .set('Authorization', `Bearer ${alexInNovaToken}`);
+    assert.equal(viewerSync.status, 403);
+    assert.equal(viewerSync.body.code, 'RBAC_FORBIDDEN');
+
+    // Inspect Acme billing before sync — should have unsynced API usage delta > 0
+    const beforeBilling = await request(app)
+      .get('/api/billing')
+      .set('Host', 'acme.tenantos.com')
+      .set('Authorization', `Bearer ${acmeAdminToken}`);
+    assert.equal(beforeBilling.status, 200);
+    assert.ok(beforeBilling.body.billing.usage.pendingUsageToSync > 0);
+    assert.ok(beforeBilling.body.cronSchedule);
+
+    // Run the Node.js cron sync handler directly
+    const cronSummary = await runUsageSyncOnce({ triggeredBy: 'cron' });
+    assert.ok(cronSummary.processedTenants >= 2);
+    assert.ok(cronSummary.results.every((r) => r.status === 'succeeded'));
+
+    // Verify usage sync history was recorded
+    const afterBilling = await request(app)
+      .get('/api/billing')
+      .set('Host', 'acme.tenantos.com')
+      .set('Authorization', `Bearer ${acmeAdminToken}`);
+    assert.equal(afterBilling.status, 200);
+    assert.ok(afterBilling.body.billing.usageSyncHistory.length >= 2);
+    assert.ok(afterBilling.body.billing.lastUsageSyncAt);
+
+    // Manual sync trigger works for Acme Admin
+    const manualSync = await request(app)
+      .post('/api/billing/sync-usage')
+      .set('Host', 'acme.tenantos.com')
+      .set('Authorization', `Bearer ${acmeAdminToken}`);
+    assert.equal(manualSync.status, 200);
   });
 });

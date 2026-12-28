@@ -111,10 +111,15 @@ export async function resolveTenant(req, res, next) {
     req.tenantDb = tenantDb;
     req.tenantModels = tenantModels;
 
-    // Best-effort metered API call counter increment for active tenant workspace requests
+    // Best-effort metered API call counter increment (both cumulative & unsynced delta for Stripe cron)
     Tenant.updateOne(
       { _id: tenant._id },
-      { $inc: { 'billing.currentPeriodApiCalls': 1 } }
+      {
+        $inc: {
+          'billing.currentPeriodApiCalls': 1,
+          'billing.pendingUsageToSync': 1,
+        },
+      }
     ).catch(() => {});
 
     return next();

@@ -20,6 +20,9 @@ export const env = {
   maxTenantPools: Number(process.env.MAX_TENANT_POOLS || 50),
   stripeSecretKey: process.env.STRIPE_SECRET_KEY || '',
   stripeWebhookSecret: process.env.STRIPE_WEBHOOK_SECRET || '',
+  stripeMeterEventName: process.env.STRIPE_METER_EVENT_NAME || 'tenantos_api_requests',
+  usageSyncCron: process.env.USAGE_SYNC_CRON || '*/15 * * * *',
+  clientBaseUrl: (process.env.CLIENT_BASE_URL || 'http://localhost:5173').replace(/\/+$/, ''),
 };
 
 export const RESERVED_SUBDOMAINS = new Set([

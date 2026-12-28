@@ -36,9 +36,22 @@ const SEED_TENANTS = [
     billing: {
       plan: 'enterprise',
       status: 'active',
+      stripeCustomerId: 'cus_sandbox_acme',
       monthlySeatLimit: 250,
       monthlyApiQuota: 1000000,
       currentPeriodApiCalls: 14820,
+      pendingUsageToSync: 142,
+      lastSyncedApiCalls: 14678,
+      lastUsageSyncAt: new Date(Date.now() - 1000 * 60 * 14),
+      usageSyncHistory: [
+        {
+          syncedAt: new Date(Date.now() - 1000 * 60 * 14),
+          quantity: 318,
+          mode: 'sandbox-simulated',
+          stripeEventId: 'evt_sim_acme_01',
+          status: 'succeeded',
+        },
+      ],
     },
     customRoles: [
       {
@@ -116,9 +129,22 @@ const SEED_TENANTS = [
     billing: {
       plan: 'growth',
       status: 'active',
+      stripeCustomerId: 'cus_sandbox_nova',
       monthlySeatLimit: 25,
       monthlyApiQuota: 100000,
       currentPeriodApiCalls: 3940,
+      pendingUsageToSync: 54,
+      lastSyncedApiCalls: 3886,
+      lastUsageSyncAt: new Date(Date.now() - 1000 * 60 * 14),
+      usageSyncHistory: [
+        {
+          syncedAt: new Date(Date.now() - 1000 * 60 * 14),
+          quantity: 112,
+          mode: 'sandbox-simulated',
+          stripeEventId: 'evt_sim_nova_01',
+          status: 'succeeded',
+        },
+      ],
     },
     customRoles: [
       {
