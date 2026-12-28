@@ -2,21 +2,34 @@ import mongoose from 'mongoose';
 import { env } from '../config/env.js';
 
 let masterConn = null;
+let masterConnectPromise = null;
 
 export async function connectMasterDb(uri = env.masterMongoUri) {
   if (masterConn && masterConn.readyState === 1) {
     return masterConn;
   }
 
-  masterConn = mongoose.createConnection(uri, {
-    maxPoolSize: 15,
-    minPoolSize: 2,
-    serverSelectionTimeoutMS: 5000,
-    autoIndex: true,
-  });
+  if (masterConnectPromise) {
+    return masterConnectPromise;
+  }
 
-  await masterConn.asPromise();
-  return masterConn;
+  masterConnectPromise = (async () => {
+    try {
+      const conn = mongoose.createConnection(uri, {
+        maxPoolSize: 15,
+        minPoolSize: 1,
+        serverSelectionTimeoutMS: 8000,
+        autoIndex: true,
+      });
+      await conn.asPromise();
+      masterConn = conn;
+      return masterConn;
+    } finally {
+      masterConnectPromise = null;
+    }
+  })();
+
+  return masterConnectPromise;
 }
 
 export function getMasterDb() {

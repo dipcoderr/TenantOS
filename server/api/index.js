@@ -2,21 +2,12 @@ import { connectMasterDb } from '../src/db/masterConnection.js';
 import { createApp } from '../src/app.js';
 
 const app = createApp();
-let dbReadyPromise = null;
-
-function ensureDb() {
-  if (!dbReadyPromise) {
-    dbReadyPromise = connectMasterDb().catch((err) => {
-      dbReadyPromise = null;
-      throw err;
-    });
-  }
-  return dbReadyPromise;
-}
 
 export default async function handler(req, res) {
   try {
-    await ensureDb();
+    // Reconnects automatically if a frozen serverless container dropped its socket;
+    // returns immediately when readyState === 1.
+    await connectMasterDb();
   } catch (err) {
     console.error('[TenantOS Serverless] Master DB connection failed:', err.message);
     return res.status(503).json({
