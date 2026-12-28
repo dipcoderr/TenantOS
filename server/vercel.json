@@ -1,0 +1,24 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/usage-sync.js": {
+      "experimentalTriggers": [{ "type": "schedule/v1beta" }]
+    }
+  },
+  "schedules": {
+    "usage-sync": {
+      "schedule": "*/15 * * * *",
+      "function": "api/usage-sync"
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/api/((?!usage-sync).*)",
+      "destination": "/api/index"
+    },
+    {
+      "source": "/",
+      "destination": "/api/index"
+    }
+  ]
+}
