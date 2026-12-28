@@ -8,7 +8,7 @@ import { Badge, Button, TenantAvatar } from './ui';
 
 const Shell = styled.div`
   display: grid;
-  grid-template-columns: 256px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   min-height: 100vh;
 
   @media (max-width: 860px) {
@@ -87,6 +87,17 @@ const StyledLink = styled(NavLink)`
   }
 `;
 
+const RbacNotice = styled.div`
+  margin-top: 14px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  line-height: 1.5;
+`;
+
 const SidebarFooter = styled.div`
   border-top: 1px solid var(--border-color);
   padding-top: 14px;
@@ -126,6 +137,37 @@ export function Layout({ children }) {
 
   const branding = tenant?.branding || user?.tenant?.branding || {};
 
+  // Canonical navigation registry — links are strictly hidden when the user lacks RBAC permissions
+  const navItems = [
+    { to: '/dashboard', label: 'Overview', perm: 'always', visible: true },
+    { to: '/projects', label: 'Projects', perm: 'projects:read', visible: can('projects', 'read') },
+    { to: '/members', label: 'Members & Invites', perm: 'users:read', visible: can('users', 'read') },
+    { to: '/roles', label: 'RBAC Roles', perm: 'roles:read', visible: can('roles', 'read') },
+    {
+      to: '/settings',
+      label: 'Branding & Flags',
+      perm: 'branding:read',
+      visible: can('branding', 'read') || can('features', 'read'),
+    },
+    {
+      to: '/billing',
+      label: 'Metered Billing',
+      perm: 'billing:read',
+      visible: hasFeature('meteredBilling') && can('billing', 'read'),
+      disabledByFlag: !hasFeature('meteredBilling'),
+    },
+    {
+      to: '/audit',
+      label: 'Security Audit',
+      perm: 'audit:read',
+      visible: hasFeature('auditLogs') && can('audit', 'read'),
+      disabledByFlag: !hasFeature('auditLogs'),
+    },
+  ];
+
+  const visibleItems = navItems.filter((item) => item.visible);
+  const hiddenItems = navItems.filter((item) => !item.visible);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -155,21 +197,77 @@ export function Layout({ children }) {
           </div>
         </BrandBlock>
 
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            padding: '0 8px 8px',
+            fontSize: 11,
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            textTransform: 'uppercase',
+            color: 'var(--text-muted)',
+          }}
+        >
+          <span>Workspace</span>
+          <span>
+            {visibleItems.length}/{navItems.length} visible
+          </span>
+        </div>
+
         <Nav>
-          <StyledLink to="/dashboard">Overview</StyledLink>
-          {can('projects', 'read') && <StyledLink to="/projects">Projects</StyledLink>}
-          {can('users', 'read') && <StyledLink to="/members">Members & Invites</StyledLink>}
-          {can('roles', 'read') && <StyledLink to="/roles">RBAC Roles</StyledLink>}
-          {(can('branding', 'read') || can('features', 'read')) && (
-            <StyledLink to="/settings">Branding & Flags</StyledLink>
-          )}
-          {hasFeature('meteredBilling') && can('billing', 'read') && (
-            <StyledLink to="/billing">Metered Billing</StyledLink>
-          )}
-          {hasFeature('auditLogs') && can('audit', 'read') && (
-            <StyledLink to="/audit">Security Audit</StyledLink>
-          )}
+          {visibleItems.map((item) => (
+            <StyledLink key={item.to} to={item.to}>
+              <span>{item.label}</span>
+              {item.perm !== 'always' && (
+                <span
+                  title={`Authorized by ${item.perm}`}
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 999,
+                    background: 'var(--brand-primary)',
+                    opacity: 0.65,
+                  }}
+                />
+              )}
+            </StyledLink>
+          ))}
         </Nav>
+
+        {hiddenItems.length > 0 && (
+          <RbacNotice>
+            <div style={{ fontWeight: 700, color: 'var(--text-primary)', marginBottom: 4 }}>
+              RBAC-Filtered Navigation
+            </div>
+            <div>
+              {hiddenItems.length} link{hiddenItems.length > 1 ? 's' : ''} hidden for{' '}
+              <strong>{user?.role?.name}</strong>:
+            </div>
+            <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+              {hiddenItems.map((item) => (
+                <span
+                  key={item.to}
+                  title={
+                    item.disabledByFlag
+                      ? 'Feature flag disabled for this tenant'
+                      : `Requires ${item.perm}`
+                  }
+                  style={{
+                    padding: '1px 6px',
+                    borderRadius: 4,
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-color)',
+                    fontSize: 10.5,
+                  }}
+                >
+                  {item.label}
+                </span>
+              ))}
+            </div>
+          </RbacNotice>
+        )}
 
         <SidebarFooter>
           <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
@@ -200,8 +298,13 @@ export function Layout({ children }) {
               {user?.tenant?.dbName}
             </code>
           </div>
-          <div style={{ fontSize: 12.5, color: 'var(--text-muted)' }}>
-            Host: <code style={{ color: 'var(--text-primary)' }}>{window.location.host}</code>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12.5, color: 'var(--text-muted)' }}>
+            <Badge $tone={hiddenItems.length > 0 ? 'warning' : 'brand'}>
+              {hiddenItems.length > 0 ? `Restricted (${hiddenItems.length} hidden)` : 'Full Access'}
+            </Badge>
+            <span>
+              Host: <code style={{ color: 'var(--text-primary)' }}>{window.location.host}</code>
+            </span>
           </div>
         </Topbar>
         <Content>{children}</Content>

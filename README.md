@@ -67,6 +67,8 @@ All seeded users share the password: **`Password123!`**
 | `nova` | `jordan@nova.bio` | Lab Researcher *(custom role)* |
 | `nova` | `alex@shared.dev` | **Viewer** *(same email, different role!)* |
 
-## Week 4 Status
+## Week 4 & Final Review Complete
 
-The Week 4 section in the project screenshot was partially cut off, so a **Stripe-ready metered billing scaffold** (`server/src/routes/billing.js` and `client/src/pages/BillingPage.jsx`) is included with seat/API call metering and RBAC-guarded plan switching (`billing:edit`). Share the remaining Week 4 requirements to wire in live Stripe Checkout/Webhooks and any final polish items.
+- **Metered Billing (Stripe):** Integrated `stripe` SDK (`server/src/services/stripeService.js`) with Billing Meter Events, Checkout Sessions, and signature-verified webhooks (`POST /api/webhooks/stripe`). Gracefully runs in deterministic sandbox simulation mode when `STRIPE_SECRET_KEY` is empty.
+- **Node.js Cron Usage Sync:** `server/src/jobs/usageSyncCron.js` (`node-cron`) periodically syncs each tenant's unsynced `pendingUsageToSync` API call delta with idempotency keys, logs history on the tenant record, and writes confirmation entries to each tenant's isolated `AuditLog`.
+- **Refine & Polish:** Sidebar navigation (`client/src/components/Layout.jsx`) hides unauthorized modules based on RBAC permissions and feature flags, with live visual indicators showing visible vs. RBAC-filtered module counts and a live metered usage progress card on the Dashboard.
