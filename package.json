@@ -1,0 +1,15 @@
+{
+  "name": "tenantos",
+  "version": "1.0.0",
+  "private": true,
+  "description": "TenantOS - Multi-Tenant B2B SaaS Architecture (Express, MongoDB Database-per-Tenant, RBAC, React White-Labeling)",
+  "scripts": {
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "start:server": "npm --prefix server run start",
+    "build:client": "npm --prefix client run build",
+    "seed": "npm --prefix server run seed",
+    "audit": "npm --prefix server run audit",
+    "install:all": "npm --prefix server install && npm --prefix client install"
+  }
+}
