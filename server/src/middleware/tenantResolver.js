@@ -13,9 +13,16 @@ import { getTenantModels } from '../models/tenant/schemas.js';
  *  - acme.localhost:5173          -> "acme"
  *  - localhost:4000               -> null
  */
+const PAAS_HOST_SUFFIXES = ['.onrender.com', '.vercel.app', '.netlify.app', '.railway.app'];
+
 export function extractSubdomainFromHost(rawHost = '') {
   const host = String(rawHost).split(':')[0].trim().toLowerCase();
   if (!host || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host === '::1') {
+    return null;
+  }
+
+  // Avoid treating default PaaS service hostnames (e.g. tenantos-api.onrender.com) as a tenant subdomain
+  if (PAAS_HOST_SUFFIXES.some((s) => host.endsWith(s))) {
     return null;
   }
 

@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: tenantos-api
+    runtime: node
+    rootDir: server
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 4000
+      - key: MASTER_MONGO_URI
+        sync: false
+      - key: DEFAULT_TENANT_MONGO_BASE
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h
+      - key: BASE_DOMAINS
+        value: tenantos.com,tenantos.local,lvh.me,localhost
+      - key: ALLOW_HEADER_TENANT_FALLBACK
+        value: true
+      - key: CLIENT_BASE_URL
+        sync: false
+      - key: USAGE_SYNC_CRON
+        value: "*/15 * * * *"
+      - key: STRIPE_METER_EVENT_NAME
+        value: tenantos_api_requests
+      - key: STRIPE_SECRET_KEY
+        sync: false
+      - key: STRIPE_WEBHOOK_SECRET
+        sync: false

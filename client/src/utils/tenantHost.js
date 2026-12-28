@@ -1,4 +1,5 @@
 const BASE_DOMAINS = ['tenantos.com', 'tenantos.local', 'lvh.me', 'localhost'];
+const PAAS_HOST_SUFFIXES = ['.vercel.app', '.onrender.com', '.netlify.app'];
 const RESERVED = new Set(['www', 'api', 'admin', 'app', 'platform', 'master', 'static', 'cdn', 'mail', 'docs']);
 
 /**
@@ -7,12 +8,13 @@ const RESERVED = new Set(['www', 'api', 'admin', 'app', 'platform', 'master', 's
  *  - acme.tenantos.com:443 -> { subdomain: "acme", source: "host" }
  *  - nova.lvh.me:5173      -> { subdomain: "nova", source: "host" }
  *  - acme.localhost:5173   -> { subdomain: "acme", source: "host" }
- *  - localhost:5173?tenant=acme -> { subdomain: "acme", source: "query" } (dev fallback only)
+ *  - tenantos.vercel.app?tenant=acme -> { subdomain: "acme", source: "query" } (PaaS fallback)
  */
 export function resolveCurrentTenantHost() {
   const host = window.location.hostname.toLowerCase();
+  const isPaasHost = PAAS_HOST_SUFFIXES.some((s) => host.endsWith(s));
 
-  if (host && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && host !== '::1') {
+  if (host && !isPaasHost && !/^\d{1,3}(\.\d{1,3}){3}$/.test(host) && host !== '::1') {
     for (const base of BASE_DOMAINS) {
       if (host === base) break;
       const suffix = `.${base}`;

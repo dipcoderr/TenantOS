@@ -1,5 +1,7 @@
 import { resolveCurrentTenantHost } from './tenantHost';
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 export function getTokenKey(subdomain) {
   return `tenantos_jwt_${subdomain || 'global'}`;
 }
@@ -20,7 +22,8 @@ export async function apiRequest(path, options = {}) {
     headers.Authorization = `Bearer ${token}`;
   }
 
-  const res = await fetch(path, {
+  const url = path.startsWith('http') ? path : `${API_BASE}${path}`;
+  const res = await fetch(url, {
     ...options,
     headers,
     body: options.body && typeof options.body !== 'string' ? JSON.stringify(options.body) : options.body,

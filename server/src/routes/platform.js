@@ -6,7 +6,7 @@ import { getTenantModel } from '../models/master/Tenant.js';
 import { getSecurityEventModel } from '../models/master/SecurityEvent.js';
 import { getTenantModels } from '../models/tenant/schemas.js';
 import { DEFAULT_ROLES } from '../rbac/permissions.js';
-import { env, RESERVED_SUBDOMAINS } from '../config/env.js';
+import { env, buildTenantDbUri, RESERVED_SUBDOMAINS } from '../config/env.js';
 
 const router = Router();
 
@@ -69,7 +69,7 @@ router.post('/tenants', async (req, res, next) => {
     }
 
     const dbName = `tenantos_${subdomain.replace(/-/g, '_')}`;
-    const dbUri = `${env.defaultTenantMongoBase}/${dbName}`;
+    const dbUri = buildTenantDbUri(env.defaultTenantMongoBase, dbName);
     const initials = name
       .split(/\s+/)
       .map((w) => w[0])

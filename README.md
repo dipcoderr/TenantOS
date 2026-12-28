@@ -72,3 +72,15 @@ All seeded users share the password: **`Password123!`**
 - **Metered Billing (Stripe):** Integrated `stripe` SDK (`server/src/services/stripeService.js`) with Billing Meter Events, Checkout Sessions, and signature-verified webhooks (`POST /api/webhooks/stripe`). Gracefully runs in deterministic sandbox simulation mode when `STRIPE_SECRET_KEY` is empty.
 - **Node.js Cron Usage Sync:** `server/src/jobs/usageSyncCron.js` (`node-cron`) periodically syncs each tenant's unsynced `pendingUsageToSync` API call delta with idempotency keys, logs history on the tenant record, and writes confirmation entries to each tenant's isolated `AuditLog`.
 - **Refine & Polish:** Sidebar navigation (`client/src/components/Layout.jsx`) hides unauthorized modules based on RBAC permissions and feature flags, with live visual indicators showing visible vs. RBAC-filtered module counts and a live metered usage progress card on the Dashboard.
+
+## Production Deployment (Vercel + Render + MongoDB Atlas)
+
+- **Backend (Render):** Includes `render.yaml` Blueprint (`rootDir: server`, health check `/api/health`, `node-cron` runs natively in the always-on Node service).
+  - Set `MASTER_MONGO_URI` (e.g. `mongodb+srv://<user>:<pass>@cluster.mongodb.net/tenantos_master?retryWrites=true&w=majority`)
+  - Set `DEFAULT_TENANT_MONGO_BASE` (e.g. `mongodb+srv://<user>:<pass>@cluster.mongodb.net/?retryWrites=true&w=majority`)
+  - Set `CLIENT_BASE_URL` to your deployed Vercel URL
+  - Optionally set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET`
+- **Frontend (Vercel):** Includes `client/vercel.json` with SPA rewrites.
+  - Set Root Directory to `client`
+  - Set `VITE_API_BASE_URL` to your Render service URL (e.g. `https://tenantos-api.onrender.com`)
+- **Seed Atlas:** After deploying, run `npm run seed` once against your Atlas `MASTER_MONGO_URI` / `DEFAULT_TENANT_MONGO_BASE` to create `tenantos_acme` and `tenantos_nova`.

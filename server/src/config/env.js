@@ -25,6 +25,15 @@ export const env = {
   clientBaseUrl: (process.env.CLIENT_BASE_URL || 'http://localhost:5173').replace(/\/+$/, ''),
 };
 
+export function buildTenantDbUri(baseUri, dbName) {
+  const raw = String(baseUri || env.defaultTenantMongoBase).trim();
+  const qIndex = raw.indexOf('?');
+  const withoutQuery = qIndex >= 0 ? raw.slice(0, qIndex) : raw;
+  const query = qIndex >= 0 ? raw.slice(qIndex) : '';
+  const cleanBase = withoutQuery.replace(/\/+$/, '');
+  return `${cleanBase}/${dbName}${query}`;
+}
+
 export const RESERVED_SUBDOMAINS = new Set([
   'www',
   'api',

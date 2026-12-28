@@ -1,5 +1,5 @@
 import bcrypt from 'bcryptjs';
-import { env } from './config/env.js';
+import { env, buildTenantDbUri } from './config/env.js';
 import { connectMasterDb, closeMasterDb } from './db/masterConnection.js';
 import { tenantConnectionPool } from './db/tenantConnectionPool.js';
 import { getTenantModel } from './models/master/Tenant.js';
@@ -197,7 +197,7 @@ export async function runSeed() {
   await SecurityEvent.deleteMany({});
 
   for (const cfg of SEED_TENANTS) {
-    const dbUri = `${env.defaultTenantMongoBase}/${cfg.dbName}`;
+    const dbUri = buildTenantDbUri(env.defaultTenantMongoBase, cfg.dbName);
     const tenant = await Tenant.findOneAndUpdate(
       { subdomain: cfg.subdomain },
       {

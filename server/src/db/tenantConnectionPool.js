@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { env } from '../config/env.js';
+import { env, buildTenantDbUri } from '../config/env.js';
 
 /**
  * Database-per-Tenant connection pool manager.
@@ -41,7 +41,7 @@ class TenantConnectionPool {
   }
 
   _extractClusterUriAndDbName(tenant) {
-    const rawUri = tenant.dbUri || `${env.defaultTenantMongoBase}/${tenant.dbName}`;
+    const rawUri = tenant.dbUri || buildTenantDbUri(env.defaultTenantMongoBase, tenant.dbName);
     // Split cluster URI and optional trailing db path while preserving query string
     const qIndex = rawUri.indexOf('?');
     const withoutQuery = qIndex >= 0 ? rawUri.slice(0, qIndex) : rawUri;
